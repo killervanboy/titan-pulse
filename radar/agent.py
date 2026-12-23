@@ -10,13 +10,20 @@ Titan-Pulse AI 决策中枢 (Agentic Decision Core)
 4. 多维事件触发: 支持启动冷启动、15分钟周期轮动、SMC极限异动触发及手动触发。
 """
 
+import json
+import logging
 import os
 import sys
-import json
-import time
 import threading
-import requests
+import time
 from datetime import datetime, timedelta, timezone
+
+try:
+    from vertex_llm import ask_vertex
+except ImportError:
+    from radar.vertex_llm import ask_vertex
+
+logger = logging.getLogger("titan.agent")
 
 # 尝试读取本地凭据
 def load_llm_credentials():
@@ -25,21 +32,6 @@ def load_llm_credentials():
         "gemini": os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_CLOUD_API_KEY"),
         "openai": os.environ.get("OPENAI_API_KEY"),
     }
-    
-    cred_path = os.path.expanduser("~/.dsh/.credentials.yaml")
-    if os.path.exists(cred_path):
-        try:
-            import yaml
-            with open(cred_path, "r", encoding="utf-8") as f:
-                y = yaml.safe_load(f)
-                refs = y.get("refs", {}) if isinstance(y, dict) else {}
-                if not keys["deepseek"] and refs.get("DEEPSEEK_API_KEY"):
-                    keys["deepseek"] = refs.get("DEEPSEEK_API_KEY")
-                if not keys["gemini"] and refs.get("GOOGLE_CLOUD_API_KEY"):
-                    keys["gemini"] = refs.get("GOOGLE_CLOUD_API_KEY")
-        except Exception:
-            pass
-            
     return keys
 
 
@@ -56,9 +48,10 @@ SYSTEM_PROMPT_TITAN_ANALYST = """你是顶级机构宏观与微观结构交易�
 输出一段 120 字以内的中文【近期盘面与战术简报】，直接点出今日与近期最核心的变化及应对策略，禁止客套话。"""
 
 
-def is_any_market_open_bjt():
+def is_any_market_open_bjt(bjt=None):
     """按北京时间(UTC+8)精确判断 A股 或 美股 当前是否处于开盘交易时段（兼容云端UTC服务器）"""
-    bjt = datetime.now(timezone(timedelta(hours=8)))
+    if bjt is None:
+        bjt = datetime.now(timezone(timedelta(hours=8)))
     wd = bjt.weekday()  # 0=周一 ... 5=周六, 6=周日
     hm = bjt.hour * 100 + bjt.minute
 
@@ -151,59 +144,26 @@ class TitanAnalystAgent:
         t.start()
 
     def _call_vertex_model(self, model_id, prompt_text):
-        """优先通过服务账号调用 Google Vertex AI (消耗 GCP 赠金)，失败则回退本地代理"""
-        if self.has_sa:
-            parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            if parent_dir not in sys.path:
-                sys.path.insert(0, parent_dir)
-            from vertex_llm import ask_vertex
-            return ask_vertex(
-                prompt=f"当前实时市场切片数据:\n{prompt_text}",
-                system_prompt=SYSTEM_PROMPT_TITAN_ANALYST,
-                model_id=model_id,
-                location="global",
-                max_tokens=220,
-                temperature=0.2,
-                timeout=10,
-            )
-
-        proj = os.environ.get("GCP_PROJECT_ID", "YOUR_GCP_PROJECT_ID")
-        url = f"http://127.0.0.1:8085/v1/projects/{proj}/locations/asia-southeast1/publishers/google/models/{model_id}:generateContent"
-        headers = {
-            "x-goog-api-key": self.vertex_key,
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "systemInstruction": {
-                "parts": [{"text": SYSTEM_PROMPT_TITAN_ANALYST}]
-            },
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [{"text": f"当前实时市场切片数据:\n{prompt_text}"}]
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0.2,
-                "maxOutputTokens": 150
-            }
-        }
-        resp = requests.post(url, headers=headers, json=payload, timeout=8)
-        if resp.status_code == 200:
-            data = resp.json()
-            candidates = data.get("candidates", [{}])
-            parts = candidates[0].get("content", {}).get("parts", [{}])
-            return parts[0].get("text", "").strip()
-        return None
+        """通过服务账号调用 Google Vertex AI (OAuth2 JWT，直接消耗 GCP 赠金)"""
+        if not self.has_sa:
+            return None
+        return ask_vertex(
+            prompt=f"当前实时市场切片数据:\n{prompt_text}",
+            system_prompt=SYSTEM_PROMPT_TITAN_ANALYST,
+            model_id=model_id,
+            location="global",
+            max_tokens=220,
+            temperature=0.2,
+            timeout=10,
+        )
 
     def _run_inference_worker(self, state_slice, reason):
-        """后台推理线程：优先使用 Vertex 3.5-flash-lite 免运维免费通道"""
+        """后台推理线程：优先使用 Vertex gemini-3.5-flash-lite，失败记录日志并降级规则引擎"""
         try:
             prompt_content = json.dumps(state_slice, ensure_ascii=False)
             new_text = None
-            
-            if self.has_sa or self.vertex_key:
-                # 首选: gemini-3.5-flash-lite
+
+            if self.has_sa:
                 for m_id in ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]:
                     try:
                         res = self._call_vertex_model(m_id, prompt_content)
@@ -211,7 +171,8 @@ class TitanAnalystAgent:
                             new_text = res
                             self.active_model_name = f"Vertex/{m_id}"
                             break
-                    except Exception:
+                    except Exception as exc:
+                        logger.warning("Vertex model %s failed: %s", m_id, exc)
                         continue
 
             # 备选: 本地规则引擎降级兜底

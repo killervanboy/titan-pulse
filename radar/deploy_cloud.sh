@@ -14,20 +14,21 @@ if [ -f "$HOME/gcp_vertex_sa.json" ]; then
     chmod 600 "$HOME/.dsh/gcp_vertex_sa.json"
 fi
 
-echo "[3/4] 写入 systemd 24小时后台守护进程..."
+echo "[3/4] 写入 systemd 24小时后台守护进程 (最小权限非 root 运行，仅监听 127.0.0.1:8888 供 Nginx 反代)..."
 WORK_DIR="$HOME/titan-cloud"
+APP_USER="${SUDO_USER:-$USER}"
 sudo tee /etc/systemd/system/titan-pulse.service >/dev/null <<EOF
 [Unit]
-Description=Titan-Pulse Pro v4.1 Quant Server
+Description=Titan-Pulse Pro Quant Server
 After=network.target
 
 [Service]
 Type=simple
-User=root
+User=${APP_USER}
 WorkingDirectory=${WORK_DIR}/radar
 Environment="HOME=${HOME}"
-Environment="TITAN_HOST=0.0.0.0"
-Environment="TITAN_PORT=80"
+Environment="TITAN_HOST=127.0.0.1"
+Environment="TITAN_PORT=8888"
 Environment="TITAN_PASS=${PASS}"
 ExecStart=/usr/bin/python3 ${WORK_DIR}/radar/gui_server.py
 Restart=always

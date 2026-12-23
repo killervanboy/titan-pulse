@@ -14,7 +14,7 @@ import time
 import jwt
 import requests
 
-SA_PATH = os.path.expanduser("~/.dsh/gcp_vertex_sa.json")
+SA_PATH = os.environ.get("GCP_SA_PATH", os.path.expanduser("~/.dsh/gcp_vertex_sa.json"))
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_LOCATION = "global"
 
