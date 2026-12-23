@@ -23,9 +23,9 @@ jobs:
 
       - name: Syntax check (py_compile)
         run: |
-          python3 -m py_compile radar/agent.py radar/gui_server.py radar/pulse_ultimate.py radar/vertex_llm.py radar/agv_rag_demo.py eval/run_eval.py bench/bench_pipeline.py
+          python3 -m py_compile radar/agent.py radar/gui_server.py radar/pulse_ultimate.py radar/vertex_llm.py eval/run_eval.py bench/bench_pipeline.py
 
-      - name: Run 60-case automated Eval suite
+      - name: Run automated Eval suite (47 Titan-Pulse cases)
         run: python3 eval/run_eval.py
 
       - name: Basic secret hygiene check

@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-23T09:33:50+08:00",
-  "total_cases": 60,
-  "passed": 60,
+  "timestamp": "2026-12-23T09:49:49+08:00",
+  "total_cases": 47,
+  "passed": 47,
   "failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 11.93,
+  "elapsed_ms": 7.66,
   "by_category": {
     "scheduling_tz": {
       "total": 20,
@@ -14,9 +14,9 @@
       "total": 20,
       "passed": 20
     },
-    "agv_safety": {
-      "total": 20,
-      "passed": 20
+    "network_guard": {
+      "total": 7,
+      "passed": 7
     }
   },
   "failures": []

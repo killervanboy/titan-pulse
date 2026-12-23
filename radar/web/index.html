@@ -560,8 +560,18 @@
     let latestTickers = {};
     let isFetching = false;
 
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
     function initCharts() {
-      if (!window.echarts) return;
+      if (!window.echarts) {
+        const el = document.getElementById('chart-container');
+        if (el) el.innerHTML = '<div style="padding:40px;text-align:center;color:#707a8a;">ECharts 图表库加载失败（请检查网络或 CDN 连接）</div>';
+        return;
+      }
       if (!klineChart) {
         klineChart = echarts.init(document.getElementById('chart-container'));
         window.addEventListener('resize', () => {
@@ -626,12 +636,12 @@
       el.innerHTML = cuts.map(c => {
         const pillCls = c.level === 'danger' ? 'pill-red' : (c.level === 'safe' ? 'pill-green' : 'pill-gold');
         return `
-          <div class="cut-card ${c.level}">
+          <div class="cut-card ${escapeHtml(c.level)}">
             <div class="macro-label" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>🗡️ ${c.name}</span>
-              <span class="pill ${pillCls}">${c.status}</span>
+              <span>🗡️ ${escapeHtml(c.name)}</span>
+              <span class="pill ${pillCls}">${escapeHtml(c.status)}</span>
             </div>
-            <div class="macro-val muted">${c.detail}</div>
+            <div class="macro-val muted">${escapeHtml(c.detail)}</div>
           </div>
         `;
       }).join('');
@@ -892,9 +902,15 @@
     async function triggerAi() {
       document.getElementById('ai-briefing').innerText = '正在调用 Vertex AI (gemini-3.5-flash-lite) 推演中...';
       try {
-        await fetch('/api/ai_refresh', { method: 'POST' });
+        const res = await fetch('/api/ai_refresh', { method: 'POST' });
+        if (!res.ok) {
+          document.getElementById('ai-briefing').innerText = `推演请求失败 (HTTP ${res.status})`;
+          return;
+        }
         setTimeout(fetchData, 1500);
-      } catch (e) {}
+      } catch (e) {
+        document.getElementById('ai-briefing').innerText = '网络异常，触发推演失败，请稍后重试。';
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {

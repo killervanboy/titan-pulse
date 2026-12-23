@@ -10,7 +10,9 @@ Titan-Pulse Pro v4.0 (Binance Dark Terminal Edition)
 """
 
 import base64
+import hmac
 import json
+import logging
 import os
 import re
 import threading
@@ -37,6 +39,9 @@ except ImportError:
         _extract_aligned_ohlcv,
     )
     from radar.agent import TitanAnalystAgent
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("titan.server")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_HTML_PATH = os.path.join(BASE_DIR, "web", "index.html")
@@ -579,10 +584,10 @@ class TitanGuiHandler(BaseHTTPRequestHandler):
         if auth_header.startswith("Basic "):
             try:
                 decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
-                if ":" in decoded and decoded.split(":", 1)[1] == pw:
+                if ":" in decoded and hmac.compare_digest(decoded.split(":", 1)[1], pw):
                     return True
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Malformed Authorization header: %s", exc)
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Titan-Pulse Pro"')
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -599,11 +604,16 @@ class TitanGuiHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if not self._check_auth():
-            return
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
+
+        if path == "/healthz":
+            self._send_json({"status": "ok", "count": STATE.count})
+            return
+
+        if not self._check_auth():
+            return
 
         if path == "/" or path == "/index.html":
             with open(INDEX_HTML_PATH, "rb") as f:
@@ -615,14 +625,29 @@ class TitanGuiHandler(BaseHTTPRequestHandler):
         elif path == "/api/data":
             self._send_json(STATE.get_json_payload())
         elif path == "/api/chart":
-            code = qs.get("code", ["SOXX"])[0]
-            scale = qs.get("scale", ["240"])[0]
-            datalen = int(qs.get("datalen", ["80"])[0])
+            code = qs.get("code", ["SOXX"])[0].strip()
+            scale = qs.get("scale", ["240"])[0].strip()
+            valid_codes = {w["code"] for w in WATCHLIST}
+            if code not in valid_codes:
+                self._send_json({"error": "不支持的标的"}, status=400)
+                return
+            if scale not in {"15", "240"}:
+                self._send_json({"error": "仅支持 15 或 240 周期"}, status=400)
+                return
+            try:
+                datalen = max(10, min(200, int(qs.get("datalen", ["80"])[0])))
+            except ValueError:
+                self._send_json({"error": "datalen 必须为整数"}, status=400)
+                return
             data = fetch_kline_series(code, scale=scale, datalen=datalen)
             self._send_json(data or {"error": "暂无K线数据"})
         elif path == "/api/backtest":
-            code = qs.get("code", ["SOXX"])[0]
-            scale = qs.get("scale", ["240"])[0]
+            code = qs.get("code", ["SOXX"])[0].strip()
+            scale = qs.get("scale", ["240"])[0].strip()
+            valid_codes = {w["code"] for w in WATCHLIST}
+            if code not in valid_codes or scale not in {"15", "240"}:
+                self._send_json({"error": "非法的回测参数"}, status=400)
+                return
             self._send_json(run_smc_vwap_backtest(code, scale=scale))
         elif path == "/api/screener":
             with STATE.lock:
