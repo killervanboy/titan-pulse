@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-23T09:24:50+08:00",
+  "total_cases": 60,
+  "passed": 60,
+  "failed": 0,
+  "pass_rate_pct": 100.0,
+  "elapsed_ms": 2.55,
+  "by_category": {
+    "scheduling_tz": {
+      "total": 20,
+      "passed": 20
+    },
+    "smc_vwap": {
+      "total": 20,
+      "passed": 20
+    },
+    "agv_safety": {
+      "total": 20,
+      "passed": 20
+    }
+  },
+  "failures": []
+}

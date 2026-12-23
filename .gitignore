@@ -1,0 +1,21 @@
+# Secrets & Credentials (NEVER commit)
+*.json
+!eval/results_latest.json
+.env
+.env.*
+*.yaml
+*.yml
+*.pem
+*.key
+.dsh/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Logs & temp
+*.log
+.DS_Store
