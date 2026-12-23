@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-23T09:24:50+08:00",
+  "timestamp": "2026-12-23T09:33:50+08:00",
   "total_cases": 60,
   "passed": 60,
   "failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 2.55,
+  "elapsed_ms": 11.93,
   "by_category": {
     "scheduling_tz": {
       "total": 20,

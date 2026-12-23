@@ -1,5 +1,9 @@
 # Titan-Pulse & AGV Field Agent
 
+[![Eval CI](https://github.com/killervanboy/titan-pulse/actions/workflows/eval.yml/badge.svg)](https://github.com/killervanboy/titan-pulse/actions/workflows/eval.yml)
+![Version](https://img.shields.io/badge/version-v4.2.0-blue)
+![Eval](https://img.shields.io/badge/eval-60%2F60%20passed-brightgreen)
+
 面向 **AI 工程 / FDE（前线部署工程师）** 实战场景的轻量化、可复现双层智能体系统：**确定性规则状态机兜底 + 异步 LLM 认知推演**，并配套完整的云端生产部署（GCP + Nginx + Tailscale）与三大硬核工程交付物。
 
 ---

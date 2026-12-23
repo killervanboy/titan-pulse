@@ -5,6 +5,7 @@
 .env.*
 *.yaml
 *.yml
+!.github/workflows/*.yml
 *.pem
 *.key
 .dsh/

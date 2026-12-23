@@ -1,0 +1,37 @@
+name: Eval CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  eval-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Syntax check (py_compile)
+        run: |
+          python3 -m py_compile radar/agent.py radar/gui_server.py radar/pulse_ultimate.py radar/vertex_llm.py radar/agv_rag_demo.py eval/run_eval.py bench/bench_pipeline.py
+
+      - name: Run 60-case automated Eval suite
+        run: python3 eval/run_eval.py
+
+      - name: Basic secret hygiene check
+        run: |
+          if git grep -nE "BEGIN PRIVATE KEY|AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}"; then
+            echo "Potential secret detected!"
+            exit 1
+          fi
+          echo "Secret check passed."
